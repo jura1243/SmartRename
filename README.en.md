@@ -29,8 +29,9 @@ on the name.
   with leading zeros (width 3: `5` → `005`, `42` → `042`); default 1 — no padding
 - The template, the start number and the number width are remembered between runs
   (`~/.config/far2l/plugins/smartrename/config.ini`); the template field has a history
-- Existing files are **never overwritten**: if the target name is taken,
-  the file is skipped and counted as an error
+- Existing files are **not overwritten**: if the target name is taken,
+  the file is skipped and counted as an error. The existence check is
+  separate — see the "Internals" section for the exceptions
 - Directories are renamed as well (for them `[E]` is the part after the last dot,
   if any); `..` and `.` are skipped
 - After the run the panel is refreshed and a summary is shown:
@@ -197,7 +198,8 @@ File number = start number + its position in the list, starting from 0.
 
 - The plugin works only with a file panel (not a plugin panel and not the tree).
 - The new name must not contain `/`; an empty name, `.` and `..` are rejected.
-- Taken names are not overwritten — such files are skipped with an error.
+- Taken names are not overwritten — such files are skipped with an error
+  (the check is separate; exceptions are described in "Internals").
 - Files are renamed within the same directory; moving to another directory is not supported.
 
 ## Internals
@@ -213,10 +215,11 @@ A single file `src/SmartRename.cpp`, four far2l API exports:
 
 Renaming is done with `MoveFileEx` (WinPort) without the
 `MOVEFILE_REPLACE_EXISTING` flag: the function refuses if the target name
-already exists, so existing files are never overwritten. The existence check
-is a separate call before the rename, so a race with a concurrently created
-destination file is theoretically possible; a dangling destination symlink is
-not detected by the check and gets replaced.
+already exists, so taken names are skipped. The existence check happens
+inside the `MoveFileEx` implementation as a separate call before the rename,
+so a race with a concurrently created destination file is theoretically
+possible; a destination symlink whose target cannot be resolved (dangling
+link, symlink loop) is not detected by the check and gets replaced.
 The file list is obtained via
 `FCTL_GETSELECTEDPANELITEM` (or `FCTL_GETCURRENTPANELITEM` without a selection),
 the directory via `FCTL_GETPANELDIR`, and the panel is refreshed with

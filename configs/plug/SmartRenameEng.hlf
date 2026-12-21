@@ -63,8 +63,12 @@ An invalid regular expression produces an error message.
 The template field has a history (Up/Down arrows).
 
 #Notes#
-    - Existing files are never overwritten: if the new name is already
-      taken, the file is skipped and counted as an error.
+    - Existing files are not overwritten: if the new name is already
+      taken, the file is skipped and counted as an error. The existence
+      check runs separately before the rename: a file created with the
+      same name in between can be replaced; a destination symlink whose
+      target cannot be resolved (dangling link, symlink loop) is not
+      detected by the check and is replaced as well.
     - Directories are renamed as well; ".." and "." are skipped.
     - The new name must not contain "/" and must not be empty.
     - The plugin works only with a file panel.
