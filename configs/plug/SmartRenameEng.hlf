@@ -64,10 +64,7 @@ The template field has a history (Up/Down arrows).
 
 #Notes#
     - Existing files are never overwritten: if the new name is already
-      taken, the file is skipped and counted as an error. If the atomic
-      rename is unavailable or fails (old kernels, sudo mode, etc.),
-      a plain rename is used after the check — a race with a concurrently
-      created destination file is theoretically possible there.
+      taken, the file is skipped and counted as an error.
     - Directories are renamed as well; ".." and "." are skipped.
     - The new name must not contain "/" and must not be empty.
     - The plugin works only with a file panel.

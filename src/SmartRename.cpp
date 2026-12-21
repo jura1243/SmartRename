@@ -25,7 +25,7 @@
 #define INI_LOCATION InMyConfig("plugins/smartrename/config.ini")
 #define INI_SECTION  "Settings"
 
-#define SMARTRENAME_VERSION L"2.0.3"
+#define SMARTRENAME_VERSION L"2.0.4"
 
 static PluginStartupInfo g_info;
 static FarStandardFunctions g_fsf;
@@ -460,7 +460,8 @@ static void RenameFiles()
 
 		const std::wstring from = prefix + name;
 		const std::wstring to = prefix + newname;
-		if (MoveFile(from.c_str(), to.c_str()))
+		// без MOVEFILE_REPLACE_EXISTING: занятое целевое имя не перезаписывается
+		if (MoveFileEx(from.c_str(), to.c_str(), 0))
 			++renamed;
 		else
 			++failed;

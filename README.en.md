@@ -2,7 +2,7 @@
 
 *Русская версия: [README.md](README.md)*
 
-**Version:** 2.0.3
+**Version:** 2.0.4
 
 Rename files using a template with macros: the old name, the old extension,
 a sequential number with a configurable start value, and a regex substitution
@@ -211,12 +211,12 @@ A single file `src/SmartRename.cpp`, four far2l API exports:
 | `OpenPluginW` | template dialog, renaming, panel refresh |
 | `GetMinFarVersionW` | minimum far2l version |
 
-Renaming is done with `MoveFile` (WinPort): the function refuses if the target name
-already exists (including dangling symlinks) and uses an atomic no-replace rename
-on Linux and macOS, so existing files are never overwritten. If the atomic call is
-unavailable or fails (old kernels without `RENAME_NOREPLACE`, access denied — sudo
-mode, etc.), a plain rename is used after the check: a race with a concurrently
-created destination file is theoretically possible there.
+Renaming is done with `MoveFileEx` (WinPort) without the
+`MOVEFILE_REPLACE_EXISTING` flag: the function refuses if the target name
+already exists, so existing files are never overwritten. The existence check
+is a separate call before the rename, so a race with a concurrently created
+destination file is theoretically possible; a dangling destination symlink is
+not detected by the check and gets replaced.
 The file list is obtained via
 `FCTL_GETSELECTEDPANELITEM` (or `FCTL_GETCURRENTPANELITEM` without a selection),
 the directory via `FCTL_GETPANELDIR`, and the panel is refreshed with
