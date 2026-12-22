@@ -5,7 +5,9 @@
 	Макросы в шаблоне: [N] - старое имя без расширения, [E] - старое расширение,
 	[C] - порядковый номер (начальное число задаётся в диалоге),
 	[RN's/шаблон/замена/флаги'] - regex-замена в имени без расширения.
-	Кнопка "Просмотр" показывает список "старое имя -> новое имя" до переименования.
+	Кнопка "Просмотр" (по умолчанию) показывает список "старое имя -> новое имя"
+	до переименования; в просмотре "Выполнить" переименовывает, а "Отмена"
+	(по умолчанию) возвращает к шаблону.
 	Обрабатываются выделенные файлы, если выделения нет - файл под курсором.
 */
 
@@ -25,7 +27,7 @@
 #define INI_LOCATION InMyConfig("plugins/smartrename/config.ini")
 #define INI_SECTION  "Settings"
 
-#define SMARTRENAME_VERSION L"2.0.4"
+#define SMARTRENAME_VERSION L"2.1.0"
 
 static PluginStartupInfo g_info;
 static FarStandardFunctions g_fsf;
@@ -55,6 +57,7 @@ enum {
 	MPreviewBtn,
 	MPreviewTitle,
 	MWidthLabel,
+	MExecuteBtn,
 };
 
 static const wchar_t *GetMsg(int id)
@@ -317,8 +320,8 @@ static AskAction AskTemplate(int count, std::wstring &tpl, int &start, int &widt
 		{DI_TEXT,      5, 5,  0, 5, 0, {}, DIF_NONE,      0, GetMsg(MHint), 0},
 		{DI_TEXT,      5, 6,  0, 6, 0, {}, DIF_NONE,      0, count_text.c_str(), 0},
 		{DI_TEXT,      5, 7,  0, 7, 0, {}, DIF_SEPARATOR, 0, L"", 0},
-		{DI_BUTTON,    0, 8,  0, 8, 0, {}, DIF_CENTERGROUP, 1, GetMsg(MRenameBtn), 0},
-		{DI_BUTTON,    0, 8,  0, 8, 0, {}, DIF_CENTERGROUP, 0, GetMsg(MPreviewBtn), 0},
+		{DI_BUTTON,    0, 8,  0, 8, 0, {}, DIF_CENTERGROUP, 0, GetMsg(MRenameBtn), 0},
+		{DI_BUTTON,    0, 8,  0, 8, 0, {}, DIF_CENTERGROUP, 1, GetMsg(MPreviewBtn), 0},
 		{DI_BUTTON,    0, 8,  0, 8, 0, {}, DIF_CENTERGROUP, 0, GetMsg(MCancelBtn), 0},
 	};
 	items[IDX_TEMPLATE].Param.History = L"SmartRenameTemplate";
@@ -350,8 +353,13 @@ static AskAction AskTemplate(int count, std::wstring &tpl, int &start, int &widt
 	return action;
 }
 
+// индексы кнопок окна просмотра
+enum { PREVIEW_EXECUTE = 2, PREVIEW_CANCEL = 3 };
+
 // Окно со списком "старое имя -> новое имя" для всех обрабатываемых файлов.
-static void ShowPreview(const std::vector<TemplatePart> &parts, int start, int width, bool selected, int count)
+// "Выполнить" запускает переименование (true); "Отмена" — кнопка по умолчанию
+// (Enter), возвращает к диалогу шаблона (false).
+static bool ShowPreview(const std::vector<TemplatePart> &parts, int start, int width, bool selected, int count)
 {
 	std::vector<std::wstring> lines;
 	for (int i = 0; i < count; ++i) {
@@ -382,16 +390,19 @@ static void ShowPreview(const std::vector<TemplatePart> &parts, int start, int w
 	FarDialogItem items[] = {
 		{DI_DOUBLEBOX, 3, 1, dlgwidth - 2, height - 2, 0, {}, DIF_NONE, 0, GetMsg(MPreviewTitle), 0},
 		{DI_LISTBOX,   5, 2, dlgwidth - 4, height - 4, 1, {}, DIF_NONE, 0, L"", 0},
-		{DI_BUTTON,    0, height - 3, 0, height - 3, 0, {}, DIF_CENTERGROUP, 1, GetMsg(MOk), 0},
+		{DI_BUTTON,    0, height - 3, 0, height - 3, 0, {}, DIF_CENTERGROUP, 0, GetMsg(MExecuteBtn), 0},
+		{DI_BUTTON,    0, height - 3, 0, height - 3, 0, {}, DIF_CENTERGROUP, 1, GetMsg(MCancelBtn), 0},
 	};
 	items[1].Param.ListItems = &farlist;
 
 	HANDLE dlg = g_info.DialogInit(g_info.ModuleNumber, -1, -1, dlgwidth, height, L"Contents",
 		items, (int)(sizeof(items) / sizeof(items[0])), 0, 0, nullptr, 0);
+	bool execute = false;
 	if (dlg != INVALID_HANDLE_VALUE) {
-		g_info.DialogRun(dlg);
+		execute = (g_info.DialogRun(dlg) == PREVIEW_EXECUTE);
 		g_info.DialogFree(dlg);
 	}
+	return execute;
 }
 
 static void RenameFiles()
@@ -427,8 +438,9 @@ static void RenameFiles()
 			return;
 		}
 		if (action == AskPreview) {
-			ShowPreview(parts, start, width, selected, count);
-			continue;
+			if (ShowPreview(parts, start, width, selected, count))
+				break; // "Выполнить" в просмотре
+			continue; // "Отмена" — вернуться к шаблону
 		}
 		break; // AskRename
 	}
