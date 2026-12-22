@@ -8,6 +8,10 @@
 	Кнопка "Просмотр" (по умолчанию) показывает список "старое имя -> новое имя"
 	до переименования; в просмотре "Выполнить" переименовывает, а "Отмена"
 	(по умолчанию) возвращает к шаблону.
+	Флаг "Безопасная логика интерфейса" (включён по умолчанию) задаёт эти
+	дефолты; при выключении дефолтная кнопка и в диалоге, и в просмотре —
+	"Выполнить" ("Переименовать"). Флаг переключается в конфигурации плагина:
+	Опции (F9) -> Параметры внешних модулей -> Переименование файлов.
 	Обрабатываются выделенные файлы, если выделения нет - файл под курсором.
 */
 
@@ -27,13 +31,15 @@
 #define INI_LOCATION InMyConfig("plugins/smartrename/config.ini")
 #define INI_SECTION  "Settings"
 
-#define SMARTRENAME_VERSION L"2.1.0"
+#define SMARTRENAME_VERSION L"2.2.0"
 
 static PluginStartupInfo g_info;
 static FarStandardFunctions g_fsf;
 static std::wstring g_template = L"[N].[E]";
 static int g_start = 1;
 static int g_width = 1;
+// "Безопасная логика интерфейса": вкл — дефолт Просмотр/Отмена, выкл — Выполнить
+static bool g_safe_ui = true;
 
 // порядок строк должен совпадать с порядком строк в configs/plug/*.lng
 enum {
@@ -58,6 +64,8 @@ enum {
 	MPreviewTitle,
 	MWidthLabel,
 	MExecuteBtn,
+	MSafeLabel,
+	MConfigTitle,
 };
 
 static const wchar_t *GetMsg(int id)
@@ -320,8 +328,8 @@ static AskAction AskTemplate(int count, std::wstring &tpl, int &start, int &widt
 		{DI_TEXT,      5, 5,  0, 5, 0, {}, DIF_NONE,      0, GetMsg(MHint), 0},
 		{DI_TEXT,      5, 6,  0, 6, 0, {}, DIF_NONE,      0, count_text.c_str(), 0},
 		{DI_TEXT,      5, 7,  0, 7, 0, {}, DIF_SEPARATOR, 0, L"", 0},
-		{DI_BUTTON,    0, 8,  0, 8, 0, {}, DIF_CENTERGROUP, 0, GetMsg(MRenameBtn), 0},
-		{DI_BUTTON,    0, 8,  0, 8, 0, {}, DIF_CENTERGROUP, 1, GetMsg(MPreviewBtn), 0},
+		{DI_BUTTON,    0, 8,  0, 8, 0, {}, DIF_CENTERGROUP, g_safe_ui ? 0 : 1, GetMsg(MRenameBtn), 0},
+		{DI_BUTTON,    0, 8,  0, 8, 0, {}, DIF_CENTERGROUP, g_safe_ui ? 1 : 0, GetMsg(MPreviewBtn), 0},
 		{DI_BUTTON,    0, 8,  0, 8, 0, {}, DIF_CENTERGROUP, 0, GetMsg(MCancelBtn), 0},
 	};
 	items[IDX_TEMPLATE].Param.History = L"SmartRenameTemplate";
@@ -390,8 +398,8 @@ static bool ShowPreview(const std::vector<TemplatePart> &parts, int start, int w
 	FarDialogItem items[] = {
 		{DI_DOUBLEBOX, 3, 1, dlgwidth - 2, height - 2, 0, {}, DIF_NONE, 0, GetMsg(MPreviewTitle), 0},
 		{DI_LISTBOX,   5, 2, dlgwidth - 4, height - 4, 1, {}, DIF_NONE, 0, L"", 0},
-		{DI_BUTTON,    0, height - 3, 0, height - 3, 0, {}, DIF_CENTERGROUP, 0, GetMsg(MExecuteBtn), 0},
-		{DI_BUTTON,    0, height - 3, 0, height - 3, 0, {}, DIF_CENTERGROUP, 1, GetMsg(MCancelBtn), 0},
+		{DI_BUTTON,    0, height - 3, 0, height - 3, 0, {}, DIF_CENTERGROUP, g_safe_ui ? 0 : 1, GetMsg(MExecuteBtn), 0},
+		{DI_BUTTON,    0, height - 3, 0, height - 3, 0, {}, DIF_CENTERGROUP, g_safe_ui ? 1 : 0, GetMsg(MCancelBtn), 0},
 	};
 	items[1].Param.ListItems = &farlist;
 
@@ -403,6 +411,35 @@ static bool ShowPreview(const std::vector<TemplatePart> &parts, int start, int w
 		g_info.DialogFree(dlg);
 	}
 	return execute;
+}
+
+// индексы элементов диалога конфигурации
+enum { CFG_SAFE = 1, CFG_OK = 3 };
+
+// Диалог конфигурации: Опции (F9) -> Параметры внешних модулей -> Переименование файлов.
+// Флаг "Безопасная логика интерфейса" применяется по OK и сохраняется в ini.
+static void ShowConfigDlg()
+{
+	const std::wstring title_text = std::wstring(GetMsg(MConfigTitle)) + L" " + SMARTRENAME_VERSION;
+	FarDialogItem items[] = {
+		{DI_DOUBLEBOX, 3, 1, 56, 6, 0, {}, DIF_NONE,      0, title_text.c_str(), 0},
+		{DI_CHECKBOX,  5, 3,  0, 3, 0, {}, DIF_NONE,      0, GetMsg(MSafeLabel), 0},
+		{DI_TEXT,      5, 4,  0, 4, 0, {}, DIF_SEPARATOR, 0, L"", 0},
+		{DI_BUTTON,    0, 5,  0, 5, 0, {}, DIF_CENTERGROUP, 1, GetMsg(MOk), 0},
+		{DI_BUTTON,    0, 5,  0, 5, 0, {}, DIF_CENTERGROUP, 0, GetMsg(MCancelBtn), 0},
+	};
+	items[CFG_SAFE].Param.Selected = g_safe_ui ? 1 : 0;
+
+	HANDLE dlg = g_info.DialogInit(g_info.ModuleNumber, -1, -1, 60, 8, L"Contents",
+		items, (int)(sizeof(items) / sizeof(items[0])), 0, 0, nullptr, 0);
+	if (dlg == INVALID_HANDLE_VALUE)
+		return;
+	if (g_info.DialogRun(dlg) == CFG_OK) {
+		g_safe_ui = g_info.SendDlgMessage(dlg, DM_GETCHECK, CFG_SAFE, 0) != 0;
+		KeyFileHelper kfh(INI_LOCATION);
+		kfh.SetInt(INI_SECTION, "SafeUI", g_safe_ui ? 1 : 0);
+	}
+	g_info.DialogFree(dlg);
 }
 
 static void RenameFiles()
@@ -513,6 +550,7 @@ SHAREDSYMBOL void WINAPI SetStartupInfoW(const struct PluginStartupInfo *Info)
 	g_width = kfh.GetInt("NumberWidth", 1);
 	if (g_width < 0)
 		g_width = 1;
+	g_safe_ui = kfh.GetInt("SafeUI", 1) != 0;
 }
 
 SHAREDSYMBOL void WINAPI GetPluginInfoW(struct PluginInfo *Info)
@@ -523,8 +561,10 @@ SHAREDSYMBOL void WINAPI GetPluginInfoW(struct PluginInfo *Info)
 	menu_strings[0] = GetMsg(MMenu);
 	Info->PluginMenuStrings = menu_strings;
 	Info->PluginMenuStringsNumber = 1;
-	Info->PluginConfigStrings = nullptr;
-	Info->PluginConfigStringsNumber = 0;
+	static const wchar_t *config_strings[1];
+	config_strings[0] = GetMsg(MTitle);
+	Info->PluginConfigStrings = config_strings;
+	Info->PluginConfigStringsNumber = 1;
 }
 
 SHAREDSYMBOL HANDLE WINAPI OpenPluginW(int OpenFrom, INT_PTR Item)
@@ -532,6 +572,12 @@ SHAREDSYMBOL HANDLE WINAPI OpenPluginW(int OpenFrom, INT_PTR Item)
 	if (OpenFrom == OPEN_PLUGINSMENU)
 		RenameFiles();
 	return INVALID_HANDLE_VALUE;
+}
+
+SHAREDSYMBOL int WINAPI ConfigureW(int ItemNumber)
+{
+	ShowConfigDlg();
+	return FALSE;
 }
 
 SHAREDSYMBOL int WINAPI GetMinFarVersionW()

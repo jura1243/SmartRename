@@ -6,7 +6,7 @@ $ #Rename files with macros#
     The plugin renames files using a name template with macros.
 It processes the selected files of the active panel; if nothing is
 selected, only the file under the cursor is renamed.
-    Plugin version: 2.1.0.
+    Plugin version: 2.2.0.
 
 #Macros#
     #[N]#   old file name without extension
@@ -55,14 +55,21 @@ An invalid regular expression produces an error message.
     3. Enter the new name template, e.g. #photo_[C].[E]#.
     4. Set the start number for the #[C]# macro and the "Number width" —
        the minimum digit count (the number is padded with leading zeros).
-    5. Press "Preview" (the default button, Enter) — an "old name → new name"
+    5. The "Safe interface logic" flag is on by default: the default buttons
+       are "Preview" in the dialog and "Cancel" in the preview, so Enter
+       renames nothing. With the flag off, the default button is "Execute"
+       ("Rename") in both the dialog and the preview. The flag is toggled in
+       the plugin configuration: Options (F9) -> "Plugins configuration" ->
+       "Rename files".
+    6. Press "Preview" (the default button, Enter) — an "old name → new name"
        list for all files opens without renaming.
-    6. In the preview "Execute" performs the rename, "Cancel" (the default
+    7. In the preview "Execute" performs the rename, "Cancel" (the default
        button, Enter) returns to the template. Esc cancels.
-    7. "Rename" in the main dialog performs the rename immediately,
+    8. "Rename" in the main dialog performs the rename immediately,
        without the preview.
 
-    The template, the start number and the number width are remembered between runs.
+    The template, the start number, the number width and the interface flag
+are remembered between runs.
 The template field has a history (Up/Down arrows).
 
 #Notes#

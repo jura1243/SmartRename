@@ -2,7 +2,7 @@
 
 *Русская версия: [README.md](README.md)*
 
-**Version:** 2.1.0
+**Version:** 2.2.0
 
 Rename files using a template with macros: the old name, the old extension,
 a sequential number with a configurable start value, and a regex substitution
@@ -27,8 +27,9 @@ on the name.
 - The start number is set in a separate dialog field (digits only)
 - **"Number width"** — the minimum digit count for `[C]`: the number is padded
   with leading zeros (width 3: `5` → `005`, `42` → `042`); default 1 — no padding
-- The template, the start number and the number width are remembered between runs
-  (`~/.config/far2l/plugins/smartrename/config.ini`); the template field has a history
+- The template, the start number, the number width and the interface flag are
+  remembered between runs (`~/.config/far2l/plugins/smartrename/config.ini`);
+  the template field has a history
 - Existing files are **not overwritten**: if the target name is taken,
   the file is skipped and counted as an error. The existence check is
   separate — see the "Internals" section for the exceptions
@@ -40,6 +41,10 @@ on the name.
   list for all files **before renaming**. In the preview **"Execute"** performs
   the rename, **"Cancel"** (the default, Enter) returns to the template — a
   stray Enter renames nothing
+- The **"Safe interface logic"** flag (on by default) sets these default
+  buttons. With it off, the default button is **"Execute"** ("Rename") in both
+  the main dialog and the preview. Toggled in the plugin configuration:
+  **Options (F9) → "Plugins configuration" → "Rename files"**
 
 ### How the name is split
 
@@ -192,6 +197,10 @@ far2l -set:System.PersonalPluginsPath=$HOME/.config/far2l/Plugins
      list without renaming; in it **"Execute"** — rename, **"Cancel"** (the
      default, Enter) — return to the template;
    - the **"Rename"** button — perform immediately, **"Cancel"** (Esc) — exit.
+
+The "Safe interface logic" flag is toggled separately from renaming:
+**Options (F9) → "Plugins configuration" → "Rename files"** — a checkbox with
+OK/Cancel.
 5. A summary message appears and the panel is refreshed.
 
 The numbering order is the order of files in the panel (respecting the current sort).
